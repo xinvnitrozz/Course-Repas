@@ -1,0 +1,34 @@
+MES COURSES & REPAS - mode d'emploi
+====================================
+
+Ce dossier contient l'application complète (page, icônes, fichiers d'installation).
+Il doit être mis en ligne une fois sur un petit site gratuit. Ensuite, on l'installe
+sur le téléphone comme une vraie application, avec son icône.
+
+1) METTRE L'APPLICATION EN LIGNE (une seule fois)
+   Option simple : Netlify Drop
+   - Décompresse le .zip sur un ordinateur.
+   - Va sur https://app.netlify.com/drop
+   - Glisse le dossier "courses-repas" dans la page.
+   - Si besoin, crée un compte gratuit pour que le site reste en ligne.
+   - Tu obtiens un lien du type https://nom-du-site.netlify.app
+
+   Autre option : GitHub Pages (compte gratuit)
+   - Crée un dépôt, envoie-y les fichiers du dossier, puis active GitHub Pages
+     dans Settings > Pages.
+
+2) INSTALLER SUR ANDROID (Xiaomi, Samsung, etc.)
+   - Ouvre le lien dans Chrome.
+   - Menu (3 points) > "Installer l'application" ou "Ajouter à l'écran d'accueil".
+   - L'icône apparaît sur l'écran d'accueil et l'application s'ouvre en plein écran.
+
+   Sur iPhone : Safari > Partager > "Sur l'écran d'accueil".
+
+3) LE DONNER À QUELQU'UN
+   - Il suffit de lui envoyer le lien du site (étape 1). Il l'installe de la même façon.
+   - Chaque personne a ses propres recettes et sa propre liste de courses,
+     enregistrées sur son téléphone. Rien n'est partagé entre les appareils.
+   - Vous pouvez aussi lui envoyer ce .zip pour qu'il mette sa propre version en ligne.
+
+4) MODIFIER LES RECETTES
+   - Directement dans l'application (onglets Idées repas et Pâtisserie, bouton +).

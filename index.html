@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mes courses & repas</title>
+<meta name="claude:search" content="Application mobile de liste de courses et d’idées repas. On choisit les recettes à cuisiner et la liste de courses se génère toute seule, sans doublons, avec des cases à cocher. Un second onglet rassemble les idées de repas, que l’on peut ajouter, modifier ou supprimer. Style simple et doux, thème clair et sombre.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f8f5b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#2a2622;--mut:#8a8178;--acc:#2f8f5b;--accbg:#e4f3ea;--line:#ece6dc;--danger:#c0462f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--card:#232019;--ink:#f1ece4;--mut:#a39a8e;--acc:#5cc58b;--accbg:#1f3a2b;--line:#34302a;--danger:#e8836d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171513;--card:#232019;--ink:#f1ece4;--mut:#a39a8e;--acc:#5cc58b;--accbg:#1f3a2b;--line:#34302a;--danger:#e8836d;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:24px;margin:8px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:12px 8px;font:inherit;font-size:13px;font-weight:600}
+nav button span{display:block;font-size:22px}
+nav button.on{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px}
+.chip.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);min-height:52px}
+.item:last-child{border-bottom:0}
+.box{width:26px;height:26px;border-radius:8px;border:2px solid var(--mut);flex:none;display:grid;place-items:center;color:#fff;font-size:16px}
+.item.done .box{background:var(--acc);border-color:var(--acc)}
+.item.done .t{text-decoration:line-through;color:var(--mut)}
+.t{flex:1;text-transform:capitalize-first}
+.from{display:block;font-size:12px;color:var(--mut)}
+.x{border:0;background:none;color:var(--mut);font-size:20px;padding:6px}
+.row{display:flex;gap:8px;margin-bottom:12px}
+input,textarea{flex:1;width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;font:inherit}
+.btn{border:0;background:var(--acc);color:#fff;border-radius:12px;padding:12px 16px;font:inherit;font-weight:600}
+.btn.ghost{background:var(--accbg);color:var(--acc)}
+.btn.sm{padding:8px 12px;font-size:14px}
+.empty{text-align:center;color:var(--mut);padding:32px 12px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:20px 0 8px}
+.rn{font-weight:700;font-size:17px;margin:0 0 4px}
+.ing{color:var(--mut);font-size:14px;margin:0 0 10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.link{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;padding:8px 4px}
+.link.d{color:var(--danger)}
+.hidden{display:none}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav>
+  <button id="n1" onclick="go('courses')"><span>🛒</span>Courses</button>
+  <button id="n2" onclick="go('idees')"><span>💡</span>Idées repas</button>
+  <button id="n3" onclick="go('patisserie')"><span>🧁</span>Pâtisserie</button>
+</nav>
+<script>
+var DEF={recipes:[
+ {id:"r1",name:"Pâtes au boursin",ing:["boursin","tomates cerises","épinards surgelés","pâtes"]},
+ {id:"r2",name:"Hachis parmentier",ing:["pommes de terre","patate douce","viande hachée","carottes","tomates cerises"]}
+],sel:[],done:{},extras:[]};
+var S=load(),tab="courses",edit=null,q="";
+[{id:"r3",name:"Riz beurre blanc",ing:["riz thaï","crème fraîche","oignons","beurre","colin pané"]},
+ {id:"r4",name:"Onigiri",ing:["riz à sushi","vinaigre","thon"]},
+ {id:"r5",name:"Lasagne",ing:["pâtes à lasagne","viande hachée","carottes","tomates cerises","beurre","farine","lait"]},
+ {id:"r6",name:"Marmite espagnole",ing:["riz thaï","chorizo","lardons","poivron","oignons"]},
+ {id:"r7",name:"Tartiflette",ing:["pommes de terre","reblochon","lardons","oignons"]},
+ {id:"r8",name:"Pâtes bolognaise",ing:["viande hachée","oignons","sauce bolognaise","pâtes"]},
+ {id:"r9",name:"Pâtes carbonara",ing:["lardons","oignons","crème fraîche","pâtes"]}].forEach(function(r){
+ S.seeds=S.seeds||[];
+ if(S.seeds.indexOf(r.id)<0){S.seeds.push(r.id);if(!S.recipes.some(function(x){return x.id===r.id}))S.recipes.push(r);save()}});
+var MAIN0={r1:"pâtes",r2:"pommes de terre",r3:"riz",r4:"riz",r5:"pâtes",r6:"riz",r7:"pommes de terre",r8:"pâtes",r9:"pâtes"};
+S.recipes.forEach(function(r){if(!r.main&&MAIN0[r.id])r.main=MAIN0[r.id]});save();
+function load(){try{var v=localStorage.getItem("cr1");if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
+function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}}
+var MF="",MAINS=[];
+function cat(r){return r.cat||"repas"}
+function byCat(c){return S.recipes.filter(function(r){return cat(r)===c})}
+function setMF(i){MF=i<0?"":MAINS[i];list()}
+function sug(){var a=[];S.recipes.forEach(function(r){if(r.main&&a.indexOf(r.main)<0)a.push(r.main)});return a.map(function(m){return '<option value="'+esc(m)+'">'}).join("")}
+function chipsBar(c){MAINS=[];byCat(c).forEach(function(r){var m=r.main||"autre";if(MAINS.indexOf(m)<0)MAINS.push(m)});
+ if(MAINS.length<2)return "";
+ if(MF&&MAINS.indexOf(MF)<0)MF="";
+ return '<div class="chips"><button class="chip'+(!MF?' on':'')+'" onclick="setMF(-1)">Tous</button>'+MAINS.map(function(m,i){return '<button class="chip'+(MF===m?' on':'')+'" onclick="setMF('+i+')">'+esc(cap(m))+'</button>'}).join("")+'</div>'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function key(s){return s.trim().toLowerCase()}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function go(t){tab=t;edit=null;MF="";render()}
+function toggleSel(id){var i=S.sel.indexOf(id);i<0?S.sel.push(id):S.sel.splice(i,1);save();render()}
+function toggleDone(k){S.done[k]?delete S.done[k]:S.done[k]=1;save();render()}
+function clearDone(){S.done={};save();render()}
+function addExtra(){var el=document.getElementById("ex");var v=el.value.trim();if(!v)return;S.extras.push(v);save();render()}
+function delExtra(i){var k=key(S.extras[i]);delete S.done[k];S.extras.splice(i,1);save();render()}
+function delRecipe(id){if(S.confirmDel!==id){S.confirmDel=id;render();return}delete S.confirmDel;S.recipes=S.recipes.filter(function(r){return r.id!==id});S.sel=S.sel.filter(function(x){return x!==id});save();render()}
+function openForm(id){edit=id||"new";S.confirmDel=null;render()}
+function saveRecipe(){
+ var n=document.getElementById("fn").value.trim();var mn=document.getElementById("fm").value.trim().toLowerCase();
+ var ing=document.getElementById("fi").value.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean);
+ if(!n||!ing.length){document.getElementById("err").textContent="Ajoute un nom et au moins un ingrédient.";return}
+ if(edit==="new")S.recipes.push({id:"r"+Date.now(),name:n,ing:ing,main:mn,cat:tab==="patisserie"?"patisserie":"repas"});
+ else S.recipes.forEach(function(r){if(r.id===edit){r.name=n;r.ing=ing;r.main=mn}});
+ edit=null;save();render()
+}
+function nkey(s){return s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).map(function(w){return w.length>3?w.replace(/[sx]$/,""):w}).join(" ")}
+function items(){
+ var m={},order=[];
+ S.recipes.forEach(function(r){if(S.sel.indexOf(r.id)<0)return;
+  r.ing.forEach(function(i){var k=nkey(i);if(!m[k]){m[k]={k:k,t:i,from:[],n:0};order.push(k)}
+   if(m[k].from.indexOf(r.name)<0){m[k].from.push(r.name);m[k].n++}})});
+ return order.map(function(k){return m[k]})
+}
+function itemRow(k,t,sub,onx){
+ var d=S.done[k];
+ return '<div class="item'+(d?' done':'')+'"><div class="box" onclick="toggleDone(\''+esc(k).replace(/'/g,"\\'")+'\')">'+(d?'✓':'')+'</div><div class="t" onclick="toggleDone(\''+esc(k).replace(/'/g,"\\'")+'\')">'+esc(cap(t))+(sub?'<span class="from">'+esc(sub)+'</span>':'')+'</div>'+(onx?'<button class="x" aria-label="Supprimer" onclick="'+onx+'">×</button>':'')+'</div>'
+}
+function viewCourses(){
+ var h='<h1>Mes courses</h1><p class="sub">Choisis les recettes de la semaine, la liste se crée toute seule.</p>';
+ h+='<h2 style="margin-top:0">Repas</h2><div class="chips">'+byCat("repas").map(function(r){return '<button class="chip'+(S.sel.indexOf(r.id)>=0?' on':'')+'" onclick="toggleSel(\''+r.id+'\')">'+esc(r.name)+'</button>'}).join("")+'</div>';
+ var pc=byCat("patisserie");if(pc.length)h+='<h2>Pâtisserie</h2><div class="chips">'+pc.map(function(r){return '<button class="chip'+(S.sel.indexOf(r.id)>=0?' on':'')+'" onclick="toggleSel(\''+r.id+'\')">'+esc(r.name)+'</button>'}).join("")+'</div>';var it=items();
+ h+='<h2>Pour les recettes</h2><div class="card">';
+ h+=it.length?it.map(function(i){return itemRow(i.k,i.t+(i.n>1?" ×"+i.n:""),i.from.join(", "))}).join(""):'<div class="empty">Sélectionne une recette ci-dessus pour remplir la liste.</div>';
+ h+='</div>';
+ h+='<h2>Autres articles</h2><div class="row"><input id="ex" placeholder="Ajouter un article (lait, café…)" onkeydown="if(event.key===\'Enter\')addExtra()"><button class="btn" onclick="addExtra()">+</button></div>';
+ if(S.extras.length)h+='<div class="card">'+S.extras.map(function(e,i){return itemRow(key(e),e,"","delExtra("+i+")")}).join("")+'</div>';
+ var n=Object.keys(S.done).length;
+ if(n)h+='<button class="btn ghost" style="width:100%" onclick="clearDone()">Tout décocher</button>';
+ return h
+}
+function form(){
+ var r=S.recipes.filter(function(x){return x.id===edit})[0]||{name:"",ing:[]};
+ return '<h1>'+(edit==="new"?(tab==="patisserie"?'Nouvelle pâtisserie':'Nouvelle idée repas'):'Modifier la recette')+'</h1>'+
+ '<label>Nom du plat</label><input id="fn" value="'+esc(r.name)+'" placeholder="Ex. Gratin de courgettes">'+
+ '<label>Ingrédient principal (pour le filtre)</label><input id="fm" list="mains" value="'+esc(r.main||"")+'" placeholder="Ex. riz, pâtes, chocolat"><datalist id="mains">'+sug()+'</datalist>'+
+ '<label>Ingrédients (un par ligne ou séparés par des virgules)</label><textarea id="fi" rows="7" placeholder="courgettes&#10;crème&#10;gruyère">'+esc(r.ing.join("\n"))+'</textarea>'+
+ '<p id="err" class="sub" style="color:var(--danger);min-height:20px"></p>'+
+ '<div class="acts"><button class="btn" onclick="saveRecipe()">Enregistrer</button><button class="btn ghost" onclick="edit=null;render()">Annuler</button></div>'
+}
+function viewIdees(){
+ if(edit)return form();
+ var h=tab==="patisserie"?'<h1>Pâtisserie</h1><p class="sub">Tes gâteaux et desserts : ajoute-les aux courses quand l’envie te prend.</p>':'<h1>Idées repas</h1><p class="sub">Tes recettes sous la main quand tu cherches quoi cuisiner.</p>';
+ h+='<div class="row"><input id="sq" placeholder="Rechercher un plat ou un ingrédient" value="'+esc(q)+'" oninput="q=this.value;list()"><button class="btn" onclick="openForm()">+</button></div><div id="list"></div>';
+ return h
+}
+function list(){
+ var el=document.getElementById("list");if(!el)return;
+ var f=q.trim().toLowerCase();var c=tab==="patisserie"?"patisserie":"repas";
+ var rs=S.recipes.filter(function(r){return !f||r.name.toLowerCase().indexOf(f)>=0||r.ing.join(" ").toLowerCase().indexOf(f)>=0});
+ rs=rs.filter(function(r){return cat(r)===c&&(!MF||(r.main||"autre")===MF)});el.innerHTML=chipsBar(c)+(rs.length?rs.map(function(r){
+  var on=S.sel.indexOf(r.id)>=0;
+  return '<div class="card"><p class="rn">'+esc(r.name)+'</p><p class="ing">'+esc(r.ing.join(", "))+'</p><div class="acts">'+
+  '<button class="btn sm'+(on?' ghost':'')+'" onclick="toggleSel(\''+r.id+'\')">'+(on?'✓ Dans mes courses':'Ajouter aux courses')+'</button>'+
+  '<button class="link" onclick="openForm(\''+r.id+'\')">Modifier</button>'+
+  '<button class="link d" onclick="delRecipe(\''+r.id+'\')">'+(S.confirmDel===r.id?'Confirmer ?':'Supprimer')+'</button></div></div>'}).join(""):'<div class="empty">'+(c==="patisserie"&&!byCat(c).length?"Aucune pâtisserie pour l’instant. Touche + pour en ajouter une.":"Aucune recette trouvée.")+'</div>')
+}
+function render(){
+ document.getElementById("app").innerHTML=tab==="courses"?viewCourses():viewIdees();
+ document.getElementById("n1").className=tab==="courses"?"on":"";
+ document.getElementById("n2").className=tab==="idees"?"on":"";
+ document.getElementById("n3").className=tab==="patisserie"?"on":"";
+ if(tab!=="courses"&&!edit)list();
+ window.scrollTo(0,0)
+}
+render();
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
+</body>
+</html>
