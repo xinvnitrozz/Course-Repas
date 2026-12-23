@@ -53,6 +53,12 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .link.d{color:var(--danger)}
 .hidden{display:none}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.slot{display:flex;align-items:center;gap:10px;margin:8px 0}.slot span{width:48px;color:var(--mut);font-size:14px}
+.slot select{flex:1;min-width:0;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;font:inherit}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90%}
+.toast.on{opacity:1}
+nav button{font-size:12px;padding:10px 2px}
+.acts .btn{flex:1}
 </style>
 </head>
 <body>
@@ -61,13 +67,18 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
   <button id="n1" onclick="go('courses')"><span>🛒</span>Courses</button>
   <button id="n2" onclick="go('idees')"><span>💡</span>Idées repas</button>
   <button id="n3" onclick="go('patisserie')"><span>🧁</span>Pâtisserie</button>
+  <button id="n4" onclick="go('planning')"><span>📅</span>Planning</button>
 </nav>
+<div id="toast" class="toast"></div>
 <script>
 var DEF={recipes:[
  {id:"r1",name:"Pâtes au boursin",ing:["boursin","tomates cerises","épinards surgelés","pâtes"]},
  {id:"r2",name:"Hachis parmentier",ing:["pommes de terre","patate douce","viande hachée","carottes","tomates cerises"]}
-],sel:[],done:{},extras:[]};
-var S=load(),tab="courses",edit=null,q="";
+],sel:[],done:{},extras:[],plan:{},have:{},mult:{}};
+var DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"],SLOTS=[["m","Midi"],["s","Soir"]];
+function load(){try{var v=localStorage.getItem("cr1");if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
+function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}}
+var S=load(),tab="courses",edit=null,q="",MF="",MAINS=[],toastT;
 [{id:"r3",name:"Riz beurre blanc",ing:["riz thaï","crème fraîche","oignons","beurre","colin pané"]},
  {id:"r4",name:"Onigiri",ing:["riz à sushi","vinaigre","thon"]},
  {id:"r5",name:"Lasagne",ing:["pâtes à lasagne","viande hachée","carottes","tomates cerises","beurre","farine","lait"]},
@@ -76,84 +87,162 @@ var S=load(),tab="courses",edit=null,q="";
  {id:"r8",name:"Pâtes bolognaise",ing:["viande hachée","oignons","sauce bolognaise","pâtes"]},
  {id:"r9",name:"Pâtes carbonara",ing:["lardons","oignons","crème fraîche","pâtes"]}].forEach(function(r){
  S.seeds=S.seeds||[];
- if(S.seeds.indexOf(r.id)<0){S.seeds.push(r.id);if(!S.recipes.some(function(x){return x.id===r.id}))S.recipes.push(r);save()}});
+ if(S.seeds.indexOf(r.id)<0){S.seeds.push(r.id);if(!S.recipes.some(function(x){return x.id===r.id}))S.recipes.push(r)}});
 var MAIN0={r1:"pâtes",r2:"pommes de terre",r3:"riz",r4:"riz",r5:"pâtes",r6:"riz",r7:"pommes de terre",r8:"pâtes",r9:"pâtes"};
-S.recipes.forEach(function(r){if(!r.main&&MAIN0[r.id])r.main=MAIN0[r.id]});save();
-function load(){try{var v=localStorage.getItem("cr1");if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
-function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}}
-var MF="",MAINS=[];
+S.recipes.forEach(function(r){if(!r.main&&MAIN0[r.id])r.main=MAIN0[r.id]});
+S.plan=S.plan||{};S.have=S.have||{};S.mult=S.mult||{};S.extras=S.extras||[];S.sel=S.sel||[];S.done=S.done||{};save();
+
 function cat(r){return r.cat||"repas"}
 function byCat(c){return S.recipes.filter(function(r){return cat(r)===c})}
-function setMF(i){MF=i<0?"":MAINS[i];list()}
-function sug(){var a=[];S.recipes.forEach(function(r){if(r.main&&a.indexOf(r.main)<0)a.push(r.main)});return a.map(function(m){return '<option value="'+esc(m)+'">'}).join("")}
-function chipsBar(c){MAINS=[];byCat(c).forEach(function(r){var m=r.main||"autre";if(MAINS.indexOf(m)<0)MAINS.push(m)});
- if(MAINS.length<2)return "";
- if(MF&&MAINS.indexOf(MF)<0)MF="";
- return '<div class="chips"><button class="chip'+(!MF?' on':'')+'" onclick="setMF(-1)">Tous</button>'+MAINS.map(function(m,i){return '<button class="chip'+(MF===m?' on':'')+'" onclick="setMF('+i+')">'+esc(cap(m))+'</button>'}).join("")+'</div>'}
+function rec(id){return S.recipes.filter(function(r){return r.id===id})[0]}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function key(s){return s.trim().toLowerCase()}
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
-function go(t){tab=t;edit=null;MF="";render()}
-function toggleSel(id){var i=S.sel.indexOf(id);i<0?S.sel.push(id):S.sel.splice(i,1);save();render()}
-function toggleDone(k){S.done[k]?delete S.done[k]:S.done[k]=1;save();render()}
+function nkey(s){return s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).map(function(w){return w.length>3?w.replace(/[sx]$/,""):w}).join(" ")}
+function r2(x){return String(Math.round(x*100)/100).replace(".",",")}
+function parse(s){
+ var m=s.trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:(kg|g|l|cl|ml|cs|cc)(?![a-zà-ÿ]))?\s*(?:de\s+|d['’]\s*)?(.+)$/i);
+ if(!m)return{q:null,u:"",n:s.trim()};
+ var n=parseFloat(m[1].replace(",",".")),u=(m[2]||"").toLowerCase();
+ if(u==="kg"){n*=1000;u="g"}else if(u==="l"){n*=1000;u="ml"}else if(u==="cl"){n*=10;u="ml"}
+ return{q:n,u:u,n:m[3].trim()}
+}
+function fmt(n,u){
+ if(u==="g")return n>=1000?r2(n/1000)+" kg":r2(n)+" g";
+ if(u==="ml")return n>=1000?r2(n/1000)+" l":(n%10===0?n/10+" cl":n+" ml");
+ return r2(n)+(u?" "+u:"")
+}
+function items(){
+ var m={},order=[];
+ S.recipes.forEach(function(r){if(S.sel.indexOf(r.id)<0)return;var f=S.mult[r.id]||1;
+  r.ing.forEach(function(i){var p=parse(i),k=nkey(p.n);
+   if(!m[k]){m[k]={k:k,t:p.n,from:[],tot:{},n:0};order.push(k)}
+   var o=m[k],tag=r.name;
+   if(p.q!=null){o.tot[p.u]=(o.tot[p.u]||0)+p.q*f;tag+=" ("+fmt(p.q*f,p.u)+")"}
+   else if(f>1)tag+=" ×"+f;
+   o.from.push(tag);o.n++})});
+ return order.map(function(k){return m[k]})
+}
+function label(o){
+ var p=Object.keys(o.tot).map(function(u){return fmt(o.tot[u],u)});
+ return cap(o.t)+(p.length?" — "+p.join(" + "):(o.n>1?" ×"+o.n:""))
+}
+function go(t){tab=t;edit=null;MF="";render();window.scrollTo(0,0)}
+function toggleSel(id){var i=S.sel.indexOf(id);if(i<0)S.sel.push(id);else S.sel.splice(i,1);delete S.mult[id];save();render()}
 function clearDone(){S.done={};save();render()}
-function addExtra(){var el=document.getElementById("ex");var v=el.value.trim();if(!v)return;S.extras.push(v);save();render()}
-function delExtra(i){var k=key(S.extras[i]);delete S.done[k];S.extras.splice(i,1);save();render()}
-function delRecipe(id){if(S.confirmDel!==id){S.confirmDel=id;render();return}delete S.confirmDel;S.recipes=S.recipes.filter(function(r){return r.id!==id});S.sel=S.sel.filter(function(x){return x!==id});save();render()}
-function openForm(id){edit=id||"new";S.confirmDel=null;render()}
+function addExtra(){var v=document.getElementById("ex").value.trim();if(!v)return;S.extras.push(v);save();render()}
+function delRecipe(id){
+ if(S.confirmDel!==id){S.confirmDel=id;render();return}
+ delete S.confirmDel;delete S.mult[id];
+ S.recipes=S.recipes.filter(function(r){return r.id!==id});
+ S.sel=S.sel.filter(function(x){return x!==id});
+ Object.keys(S.plan).forEach(function(k){if(S.plan[k]===id)delete S.plan[k]});
+ save();render()
+}
+function openForm(id){edit=id||"new";S.confirmDel=null;render();window.scrollTo(0,0)}
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.className="toast on";clearTimeout(toastT);toastT=setTimeout(function(){t.className="toast"},2200)}
+function copy(t,msg){try{navigator.clipboard.writeText(t).then(function(){toast(msg)},function(){toast("Copie impossible")})}catch(e){toast("Copie impossible")}}
+document.getElementById("app").addEventListener("click",function(e){
+ var el=e.target.closest("[data-a]");if(!el)return;
+ var a=el.dataset.a,k=el.dataset.k;
+ if(a==="tg"){if(S.done[k])delete S.done[k];else S.done[k]=1}
+ else if(a==="have"){S.have[k]=el.dataset.t;delete S.done[k]}
+ else if(a==="unhave"){delete S.have[k]}
+ else if(a==="dex"){var i=+k;delete S.done[key(S.extras[i])];S.extras.splice(i,1)}
+ else return;
+ save();render()
+});
+
+function chip(r){var on=S.sel.indexOf(r.id)>=0;return '<button class="chip'+(on?' on':'')+'" onclick="toggleSel(\''+r.id+'\')">'+esc(r.name)+(on&&S.mult[r.id]>1?' ×'+S.mult[r.id]:'')+'</button>'}
+function row(k,t,sub,btn){var d=S.done[k];return '<div class="item'+(d?' done':'')+'"><div class="box" data-a="tg" data-k="'+esc(k)+'">'+(d?'✓':'')+'</div><div class="t" data-a="tg" data-k="'+esc(k)+'">'+esc(t)+(sub?'<span class="from">'+esc(sub)+'</span>':'')+'</div>'+(btn||'')+'</div>'}
+function listText(){
+ var L=["🛒 Ma liste de courses"];
+ items().forEach(function(o){if(!S.have[o.k]&&!S.done[o.k])L.push("• "+label(o))});
+ S.extras.forEach(function(e){if(!S.done[key(e)])L.push("• "+cap(e))});
+ return L.join("\n")
+}
+function shareList(){var t=listText();if(navigator.share){navigator.share({title:"Ma liste de courses",text:t}).catch(function(){})}else copy(t,"Liste copiée ✓")}
+function viewCourses(){
+ var h='<h1>Mes courses</h1><p class="sub">Choisis tes recettes, ou crée la liste depuis le planning.</p>';
+ h+='<h2 style="margin-top:0">Repas</h2><div class="chips">'+byCat("repas").map(chip).join("")+'</div>';
+ var pc=byCat("patisserie");if(pc.length)h+='<h2>Pâtisserie</h2><div class="chips">'+pc.map(chip).join("")+'</div>';
+ var it=items(),buy=it.filter(function(o){return !S.have[o.k]});
+ h+='<h2>Pour les recettes</h2><div class="card">';
+ h+=buy.length?buy.map(function(o){return row(o.k,label(o),o.from.join(" · "),'<button class="x" data-a="have" data-k="'+esc(o.k)+'" data-t="'+esc(o.t)+'" title="J’en ai déjà" aria-label="J’en ai déjà">🏠</button>')}).join(""):'<div class="empty">'+(it.length?"Tout est déjà à la maison 🎉":"Sélectionne une recette ci-dessus pour remplir la liste.")+'</div>';
+ h+='</div><p class="sub" style="margin:-2px 4px 0">🏠 = j’en ai déjà, l’article est mis de côté.</p>';
+ h+='<h2>Autres articles</h2><div class="row"><input id="ex" placeholder="Ajouter un article (lait, café…)" onkeydown="if(event.key===\'Enter\')addExtra()"><button class="btn" onclick="addExtra()">+</button></div>';
+ if(S.extras.length)h+='<div class="card">'+S.extras.map(function(e,i){return row(key(e),cap(e),"",'<button class="x" data-a="dex" data-k="'+i+'" aria-label="Supprimer">×</button>')}).join("")+'</div>';
+ h+='<div class="acts" style="margin-top:14px">';
+ if(buy.length||S.extras.length)h+='<button class="btn" onclick="shareList()">Partager la liste</button>';
+ if(Object.keys(S.done).length)h+='<button class="btn ghost" onclick="clearDone()">Tout décocher</button>';
+ h+='</div>';
+ var hk=Object.keys(S.have);
+ if(hk.length)h+='<h2>Déjà à la maison ('+hk.length+')</h2><div class="card">'+hk.map(function(k){return '<div class="item"><div class="t">'+esc(cap(S.have[k]))+'</div><button class="btn ghost sm" data-a="unhave" data-k="'+esc(k)+'">Remettre</button></div>'}).join("")+'</div>';
+ return h
+}
+function setPlan(k,v){if(v)S.plan[k]=v;else delete S.plan[k];save()}
+function clearPlan(){S.plan={};save();render()}
+function planToList(){
+ var c={};Object.keys(S.plan).forEach(function(k){var id=S.plan[k];if(rec(id))c[id]=(c[id]||0)+1});
+ var ids=Object.keys(c);if(!ids.length){toast("Le planning est vide");return}
+ S.sel=ids;S.mult={};ids.forEach(function(id){if(c[id]>1)S.mult[id]=c[id]});S.done={};save();
+ go("courses");toast("Liste créée depuis le planning ✓")
+}
+function viewPlan(){
+ var h='<h1>Planning</h1><p class="sub">Place tes repas de la semaine, puis crée la liste de courses en un geste. Un plat prévu plusieurs fois double les quantités.</p>';
+ function opts(cur){return '<option value="">—</option>'+["repas","patisserie"].map(function(c){var rs=byCat(c);return rs.length?'<optgroup label="'+(c==="repas"?"Repas":"Pâtisserie")+'">'+rs.map(function(r){return '<option value="'+r.id+'"'+(cur===r.id?' selected':'')+'>'+esc(r.name)+'</option>'}).join("")+'</optgroup>':""}).join("")}
+ DAYS.forEach(function(d,i){
+  h+='<div class="card"><p class="rn">'+d+'</p>'+SLOTS.map(function(s){var k=i+s[0];return '<div class="slot"><span>'+s[1]+'</span><select onchange="setPlan(\''+k+'\',this.value)">'+opts(S.plan[k])+'</select></div>'}).join("")+'</div>'});
+ return h+'<div class="acts"><button class="btn" onclick="planToList()">🛒 Créer ma liste de courses</button><button class="btn ghost" onclick="clearPlan()">Vider le planning</button></div>'
+}
+function sug(){var a=[];S.recipes.forEach(function(r){if(r.main&&a.indexOf(r.main)<0)a.push(r.main)});return a.map(function(m){return '<option value="'+esc(m)+'">'}).join("")}
+function form(){
+ var r=rec(edit)||{name:"",ing:[],main:""};
+ return '<h1>'+(edit==="new"?(tab==="patisserie"?'Nouvelle pâtisserie':'Nouvelle idée repas'):'Modifier la recette')+'</h1>'+
+ '<label>Nom du plat</label><input id="fn" value="'+esc(r.name)+'" placeholder="Ex. Gratin de courgettes">'+
+ '<label>Ingrédient principal (pour le filtre)</label><input id="fm" list="mains" value="'+esc(r.main||"")+'" placeholder="Ex. riz, pâtes, chocolat"><datalist id="mains">'+sug()+'</datalist>'+
+ '<label>Ingrédients : un par ligne, avec la quantité si tu veux (2 oignons, 500 g viande hachée, 25 cl crème)</label><textarea id="fi" rows="8" placeholder="2 oignons&#10;500 g viande hachée&#10;25 cl crème">'+esc(r.ing.join("\n"))+'</textarea>'+
+ '<p id="err" class="sub" style="color:var(--danger);min-height:20px"></p>'+
+ '<div class="acts"><button class="btn" onclick="saveRecipe()">Enregistrer</button><button class="btn ghost" onclick="edit=null;render()">Annuler</button></div>'
+}
 function saveRecipe(){
- var n=document.getElementById("fn").value.trim();var mn=document.getElementById("fm").value.trim().toLowerCase();
- var ing=document.getElementById("fi").value.split(/[\n,;]+/).map(function(s){return s.trim()}).filter(Boolean);
+ var n=document.getElementById("fn").value.trim(),mn=document.getElementById("fm").value.trim().toLowerCase();
+ var ing=document.getElementById("fi").value.split(/\n|;|,(?!\d)/).map(function(s){return s.trim()}).filter(Boolean);
  if(!n||!ing.length){document.getElementById("err").textContent="Ajoute un nom et au moins un ingrédient.";return}
  if(edit==="new")S.recipes.push({id:"r"+Date.now(),name:n,ing:ing,main:mn,cat:tab==="patisserie"?"patisserie":"repas"});
  else S.recipes.forEach(function(r){if(r.id===edit){r.name=n;r.ing=ing;r.main=mn}});
  edit=null;save();render()
 }
-function nkey(s){return s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).map(function(w){return w.length>3?w.replace(/[sx]$/,""):w}).join(" ")}
-function items(){
- var m={},order=[];
- S.recipes.forEach(function(r){if(S.sel.indexOf(r.id)<0)return;
-  r.ing.forEach(function(i){var k=nkey(i);if(!m[k]){m[k]={k:k,t:i,from:[],n:0};order.push(k)}
-   if(m[k].from.indexOf(r.name)<0){m[k].from.push(r.name);m[k].n++}})});
- return order.map(function(k){return m[k]})
+function exportData(){return JSON.stringify({v:2,recipes:S.recipes,plan:S.plan,have:S.have,extras:S.extras},null,1)}
+function dl(){var b=new Blob([exportData()],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="courses-repas-sauvegarde.json";document.body.appendChild(a);a.click();a.remove();toast("Sauvegarde téléchargée")}
+function impFile(inp){
+ var f=inp.files[0];if(!f)return;var fr=new FileReader();
+ fr.onload=function(){try{var d=JSON.parse(fr.result);if(!d.recipes)throw 0;
+  d.recipes.forEach(function(x){var i=S.recipes.findIndex(function(y){return y.id===x.id});if(i<0)S.recipes.push(x);else S.recipes[i]=x});
+  Object.assign(S.have,d.have||{});Object.assign(S.plan,d.plan||{});
+  (d.extras||[]).forEach(function(e){if(S.extras.indexOf(e)<0)S.extras.push(e)});
+  save();render();toast("Sauvegarde importée ✓")}catch(e){toast("Fichier non valide")}};
+ fr.readAsText(f);inp.value=""
 }
-function itemRow(k,t,sub,onx){
- var d=S.done[k];
- return '<div class="item'+(d?' done':'')+'"><div class="box" onclick="toggleDone(\''+esc(k).replace(/'/g,"\\'")+'\')">'+(d?'✓':'')+'</div><div class="t" onclick="toggleDone(\''+esc(k).replace(/'/g,"\\'")+'\')">'+esc(cap(t))+(sub?'<span class="from">'+esc(sub)+'</span>':'')+'</div>'+(onx?'<button class="x" aria-label="Supprimer" onclick="'+onx+'">×</button>':'')+'</div>'
-}
-function viewCourses(){
- var h='<h1>Mes courses</h1><p class="sub">Choisis les recettes de la semaine, la liste se crée toute seule.</p>';
- h+='<h2 style="margin-top:0">Repas</h2><div class="chips">'+byCat("repas").map(function(r){return '<button class="chip'+(S.sel.indexOf(r.id)>=0?' on':'')+'" onclick="toggleSel(\''+r.id+'\')">'+esc(r.name)+'</button>'}).join("")+'</div>';
- var pc=byCat("patisserie");if(pc.length)h+='<h2>Pâtisserie</h2><div class="chips">'+pc.map(function(r){return '<button class="chip'+(S.sel.indexOf(r.id)>=0?' on':'')+'" onclick="toggleSel(\''+r.id+'\')">'+esc(r.name)+'</button>'}).join("")+'</div>';var it=items();
- h+='<h2>Pour les recettes</h2><div class="card">';
- h+=it.length?it.map(function(i){return itemRow(i.k,i.t+(i.n>1?" ×"+i.n:""),i.from.join(", "))}).join(""):'<div class="empty">Sélectionne une recette ci-dessus pour remplir la liste.</div>';
- h+='</div>';
- h+='<h2>Autres articles</h2><div class="row"><input id="ex" placeholder="Ajouter un article (lait, café…)" onkeydown="if(event.key===\'Enter\')addExtra()"><button class="btn" onclick="addExtra()">+</button></div>';
- if(S.extras.length)h+='<div class="card">'+S.extras.map(function(e,i){return itemRow(key(e),e,"","delExtra("+i+")")}).join("")+'</div>';
- var n=Object.keys(S.done).length;
- if(n)h+='<button class="btn ghost" style="width:100%" onclick="clearDone()">Tout décocher</button>';
- return h
-}
-function form(){
- var r=S.recipes.filter(function(x){return x.id===edit})[0]||{name:"",ing:[]};
- return '<h1>'+(edit==="new"?(tab==="patisserie"?'Nouvelle pâtisserie':'Nouvelle idée repas'):'Modifier la recette')+'</h1>'+
- '<label>Nom du plat</label><input id="fn" value="'+esc(r.name)+'" placeholder="Ex. Gratin de courgettes">'+
- '<label>Ingrédient principal (pour le filtre)</label><input id="fm" list="mains" value="'+esc(r.main||"")+'" placeholder="Ex. riz, pâtes, chocolat"><datalist id="mains">'+sug()+'</datalist>'+
- '<label>Ingrédients (un par ligne ou séparés par des virgules)</label><textarea id="fi" rows="7" placeholder="courgettes&#10;crème&#10;gruyère">'+esc(r.ing.join("\n"))+'</textarea>'+
- '<p id="err" class="sub" style="color:var(--danger);min-height:20px"></p>'+
- '<div class="acts"><button class="btn" onclick="saveRecipe()">Enregistrer</button><button class="btn ghost" onclick="edit=null;render()">Annuler</button></div>'
-}
+function backupCard(){return '<h2>Sauvegarde</h2><div class="card"><p class="ing">Garde une copie de tes recettes, de ton planning et de tes articles « déjà à la maison ». Importer ajoute et met à jour, sans rien effacer.</p><div class="acts"><button class="btn sm" onclick="dl()">Exporter</button><button class="btn sm ghost" onclick="copy(exportData(),\'Sauvegarde copiée ✓\')">Copier</button><button class="btn sm ghost" onclick="document.getElementById(\'imp\').click()">Importer</button></div><input id="imp" type="file" accept=".json,application/json" class="hidden" onchange="impFile(this)"></div>'}
 function viewIdees(){
  if(edit)return form();
  var h=tab==="patisserie"?'<h1>Pâtisserie</h1><p class="sub">Tes gâteaux et desserts : ajoute-les aux courses quand l’envie te prend.</p>':'<h1>Idées repas</h1><p class="sub">Tes recettes sous la main quand tu cherches quoi cuisiner.</p>';
  h+='<div class="row"><input id="sq" placeholder="Rechercher un plat ou un ingrédient" value="'+esc(q)+'" oninput="q=this.value;list()"><button class="btn" onclick="openForm()">+</button></div><div id="list"></div>';
- return h
+ return h+(tab==="idees"?backupCard():"")
+}
+function setMF(i){MF=i<0?"":MAINS[i];list()}
+function chipsBar(c){
+ MAINS=[];byCat(c).forEach(function(r){var m=r.main||"autre";if(MAINS.indexOf(m)<0)MAINS.push(m)});
+ if(MAINS.length<2)return "";
+ if(MF&&MAINS.indexOf(MF)<0)MF="";
+ return '<div class="chips"><button class="chip'+(!MF?' on':'')+'" onclick="setMF(-1)">Tous</button>'+MAINS.map(function(m,i){return '<button class="chip'+(MF===m?' on':'')+'" onclick="setMF('+i+')">'+esc(cap(m))+'</button>'}).join("")+'</div>'
 }
 function list(){
  var el=document.getElementById("list");if(!el)return;
- var f=q.trim().toLowerCase();var c=tab==="patisserie"?"patisserie":"repas";
- var rs=S.recipes.filter(function(r){return !f||r.name.toLowerCase().indexOf(f)>=0||r.ing.join(" ").toLowerCase().indexOf(f)>=0});
- rs=rs.filter(function(r){return cat(r)===c&&(!MF||(r.main||"autre")===MF)});el.innerHTML=chipsBar(c)+(rs.length?rs.map(function(r){
+ var f=q.trim().toLowerCase(),c=tab==="patisserie"?"patisserie":"repas";
+ var rs=S.recipes.filter(function(r){return cat(r)===c&&(!MF||(r.main||"autre")===MF)&&(!f||r.name.toLowerCase().indexOf(f)>=0||r.ing.join(" ").toLowerCase().indexOf(f)>=0)});
+ el.innerHTML=chipsBar(c)+(rs.length?rs.map(function(r){
   var on=S.sel.indexOf(r.id)>=0;
   return '<div class="card"><p class="rn">'+esc(r.name)+'</p><p class="ing">'+esc(r.ing.join(", "))+'</p><div class="acts">'+
   '<button class="btn sm'+(on?' ghost':'')+'" onclick="toggleSel(\''+r.id+'\')">'+(on?'✓ Dans mes courses':'Ajouter aux courses')+'</button>'+
@@ -161,12 +250,10 @@ function list(){
   '<button class="link d" onclick="delRecipe(\''+r.id+'\')">'+(S.confirmDel===r.id?'Confirmer ?':'Supprimer')+'</button></div></div>'}).join(""):'<div class="empty">'+(c==="patisserie"&&!byCat(c).length?"Aucune pâtisserie pour l’instant. Touche + pour en ajouter une.":"Aucune recette trouvée.")+'</div>')
 }
 function render(){
- document.getElementById("app").innerHTML=tab==="courses"?viewCourses():viewIdees();
- document.getElementById("n1").className=tab==="courses"?"on":"";
- document.getElementById("n2").className=tab==="idees"?"on":"";
- document.getElementById("n3").className=tab==="patisserie"?"on":"";
- if(tab!=="courses"&&!edit)list();
- window.scrollTo(0,0)
+ var v={courses:viewCourses,idees:viewIdees,patisserie:viewIdees,planning:viewPlan}[tab]();
+ document.getElementById("app").innerHTML=v;
+ ["courses","idees","patisserie","planning"].forEach(function(t,i){document.getElementById("n"+(i+1)).className=tab===t?"on":""});
+ if((tab==="idees"||tab==="patisserie")&&!edit)list()
 }
 render();
 </script>
