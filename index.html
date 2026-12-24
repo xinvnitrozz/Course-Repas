@@ -166,6 +166,7 @@ function viewCourses(){
  var h='<h1>Mes courses</h1><p class="sub">Choisis tes recettes, ou crée la liste depuis le planning.</p>';
  h+='<h2 style="margin-top:0">Repas</h2><div class="chips">'+byCat("repas").map(chip).join("")+'</div>';
  var pc=byCat("patisserie");if(pc.length)h+='<h2>Pâtisserie</h2><div class="chips">'+pc.map(chip).join("")+'</div>';
+ if(S.sel.length)h+='<button class="btn ghost sm" style="margin:-6px 0 6px" onclick="clearSel()">Tout désélectionner</button>';
  var it=items(),buy=it.filter(function(o){return !S.have[o.k]});
  h+='<h2>Pour les recettes</h2><div class="card">';
  h+=buy.length?buy.map(function(o){return row(o.k,label(o),o.from.join(" · "),'<button class="x" data-a="have" data-k="'+esc(o.k)+'" data-t="'+esc(o.t)+'" title="J’en ai déjà" aria-label="J’en ai déjà">🏠</button>')}).join(""):'<div class="empty">'+(it.length?"Tout est déjà à la maison 🎉":"Sélectionne une recette ci-dessus pour remplir la liste.")+'</div>';
@@ -181,7 +182,8 @@ function viewCourses(){
  return h
 }
 function setPlan(k,v){if(v)S.plan[k]=v;else delete S.plan[k];save()}
-function clearPlan(){S.plan={};save();render()}
+function clearSel(){items().forEach(function(o){delete S.done[o.k]});S.sel=[];S.mult={};save();render()}
+function clearPlan(){S.plan={};S.sel=[];S.mult={};S.done={};save();render();toast("Planning et liste vidés")}
 function planToList(){
  var c={};Object.keys(S.plan).forEach(function(k){var id=S.plan[k];if(rec(id))c[id]=(c[id]||0)+1});
  var ids=Object.keys(c);if(!ids.length){toast("Le planning est vide");return}
