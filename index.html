@@ -59,15 +59,23 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .toast.on{opacity:1}
 nav button{font-size:12px;padding:10px 2px}
 .acts .btn{flex:1}
+select.sel{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;font:inherit}
+.row2{display:flex;gap:10px}.row2>div{flex:1;min-width:0}
+.tap{cursor:pointer}.li{padding:7px 2px;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.step{display:flex;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}.step:last-child{border:0}
+.step b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-size:14px}
+.step.done span{text-decoration:line-through;color:var(--mut)}
+nav button{font-size:11px}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <nav>
   <button id="n1" onclick="go('courses')"><span>🛒</span>Courses</button>
-  <button id="n2" onclick="go('idees')"><span>💡</span>Idées repas</button>
+  <button id="n2" onclick="go('idees')"><span>💡</span>Idées</button>
   <button id="n3" onclick="go('patisserie')"><span>🧁</span>Pâtisserie</button>
   <button id="n4" onclick="go('planning')"><span>📅</span>Planning</button>
+  <button id="n5" onclick="go('recettes')"><span>📖</span>Recettes</button>
 </nav>
 <div id="toast" class="toast"></div>
 <script>
@@ -78,7 +86,7 @@ var DEF={recipes:[
 var DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"],SLOTS=[["m","Midi"],["s","Soir"]];
 function load(){try{var v=localStorage.getItem("cr1");if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
 function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}}
-var S=load(),tab="courses",edit=null,q="",MF="",MAINS=[],toastT;
+var S=load(),tab="courses",edit=null,det=null,q="",MF="",MAINS=[],toastT;
 [{id:"r3",name:"Riz beurre blanc",ing:["riz thaï","crème fraîche","oignons","beurre","colin pané"]},
  {id:"r4",name:"Onigiri",ing:["riz à sushi","vinaigre","thon"]},
  {id:"r5",name:"Lasagne",ing:["pâtes à lasagne","viande hachée","carottes","tomates cerises","beurre","farine","lait"]},
@@ -127,13 +135,13 @@ function label(o){
  var p=Object.keys(o.tot).map(function(u){return fmt(o.tot[u],u)});
  return cap(o.t)+(p.length?" — "+p.join(" + "):(o.n>1?" ×"+o.n:""))
 }
-function go(t){tab=t;edit=null;MF="";render();window.scrollTo(0,0)}
+function go(t){tab=t;edit=null;det=null;MF="";render();window.scrollTo(0,0)}
 function toggleSel(id){var i=S.sel.indexOf(id);if(i<0)S.sel.push(id);else S.sel.splice(i,1);delete S.mult[id];save();render()}
 function clearDone(){S.done={};save();render()}
 function addExtra(){var v=document.getElementById("ex").value.trim();if(!v)return;S.extras.push(v);save();render()}
 function delRecipe(id){
  if(S.confirmDel!==id){S.confirmDel=id;render();return}
- delete S.confirmDel;delete S.mult[id];
+ delete S.confirmDel;delete S.mult[id];if(det===id)det=null;
  S.recipes=S.recipes.filter(function(r){return r.id!==id});
  S.sel=S.sel.filter(function(x){return x!==id});
  Object.keys(S.plan).forEach(function(k){if(S.plan[k]===id)delete S.plan[k]});
@@ -199,20 +207,27 @@ function viewPlan(){
 }
 function sug(){var a=[];S.recipes.forEach(function(r){if(r.main&&a.indexOf(r.main)<0)a.push(r.main)});return a.map(function(m){return '<option value="'+esc(m)+'">'}).join("")}
 function form(){
- var r=rec(edit)||{name:"",ing:[],main:""};
- return '<h1>'+(edit==="new"?(tab==="patisserie"?'Nouvelle pâtisserie':'Nouvelle idée repas'):'Modifier la recette')+'</h1>'+
+ var r=rec(edit)||{name:"",ing:[],main:"",steps:[]};
+ var c=r.cat||(tab==="patisserie"?"patisserie":"repas");
+ return '<h1>'+(edit==="new"?'Nouvelle recette':'Modifier la recette')+'</h1>'+
  '<label>Nom du plat</label><input id="fn" value="'+esc(r.name)+'" placeholder="Ex. Gratin de courgettes">'+
+ '<label>Catégorie</label><select id="fc" class="sel"><option value="repas"'+(c==="repas"?' selected':'')+'>Repas</option><option value="patisserie"'+(c==="patisserie"?' selected':'')+'>Pâtisserie</option></select>'+
  '<label>Ingrédient principal (pour le filtre)</label><input id="fm" list="mains" value="'+esc(r.main||"")+'" placeholder="Ex. riz, pâtes, chocolat"><datalist id="mains">'+sug()+'</datalist>'+
- '<label>Ingrédients : un par ligne, avec la quantité si tu veux (2 oignons, 500 g viande hachée, 25 cl crème)</label><textarea id="fi" rows="8" placeholder="2 oignons&#10;500 g viande hachée&#10;25 cl crème">'+esc(r.ing.join("\n"))+'</textarea>'+
+ '<div class="row2"><div><label>Temps</label><input id="ft" value="'+esc(r.time||"")+'" placeholder="30 min"></div><div><label>Personnes</label><input id="fs" value="'+esc(r.serv||"")+'" placeholder="4"></div></div>'+
+ '<label>Ingrédients : un par ligne, avec la quantité si tu veux (2 oignons, 500 g viande hachée)</label><textarea id="fi" rows="7" placeholder="2 oignons&#10;500 g viande hachée&#10;25 cl crème">'+esc(r.ing.join("\n"))+'</textarea>'+
+ '<label>Étapes de préparation : une par ligne</label><textarea id="fp" rows="8" placeholder="Émincer les oignons&#10;Les faire revenir 5 min">'+esc((r.steps||[]).join("\n"))+'</textarea>'+
+ '<label>Notes (astuces, cuisson, variantes)</label><textarea id="fx" rows="3">'+esc(r.notes||"")+'</textarea>'+
  '<p id="err" class="sub" style="color:var(--danger);min-height:20px"></p>'+
  '<div class="acts"><button class="btn" onclick="saveRecipe()">Enregistrer</button><button class="btn ghost" onclick="edit=null;render()">Annuler</button></div>'
 }
 function saveRecipe(){
- var n=document.getElementById("fn").value.trim(),mn=document.getElementById("fm").value.trim().toLowerCase();
- var ing=document.getElementById("fi").value.split(/\n|;|,(?!\d)/).map(function(s){return s.trim()}).filter(Boolean);
+ var v=function(i){return document.getElementById(i).value.trim()};
+ var n=v("fn"),ing=v("fi").split(/\n|;|,(?!\d)/).map(function(s){return s.trim()}).filter(Boolean);
+ var steps=v("fp").split(/\n/).map(function(s){return s.trim()}).filter(Boolean);
  if(!n||!ing.length){document.getElementById("err").textContent="Ajoute un nom et au moins un ingrédient.";return}
- if(edit==="new")S.recipes.push({id:"r"+Date.now(),name:n,ing:ing,main:mn,cat:tab==="patisserie"?"patisserie":"repas"});
- else S.recipes.forEach(function(r){if(r.id===edit){r.name=n;r.ing=ing;r.main=mn}});
+ var d={name:n,ing:ing,main:v("fm").toLowerCase(),cat:v("fc"),time:v("ft"),serv:v("fs"),steps:steps,notes:v("fx")};
+ if(edit==="new"){d.id="r"+Date.now();S.recipes.push(d);if(tab==="recettes")det=d.id}
+ else S.recipes.forEach(function(r){if(r.id===edit)Object.assign(r,d)});
  edit=null;save();render()
 }
 function exportData(){return JSON.stringify({v:2,recipes:S.recipes,plan:S.plan,have:S.have,extras:S.extras},null,1)}
@@ -233,6 +248,33 @@ function viewIdees(){
  h+='<div class="row"><input id="sq" placeholder="Rechercher un plat ou un ingrédient" value="'+esc(q)+'" oninput="q=this.value;list()"><button class="btn" onclick="openForm()">+</button></div><div id="list"></div>';
  return h+(tab==="idees"?backupCard():"")
 }
+function byName(a,b){return a.name.localeCompare(b.name,"fr")}
+function openDet(id){tab="recettes";det=id;edit=null;render();window.scrollTo(0,0)}
+function viewRecettes(){
+ if(edit)return form();
+ if(det)return detail(rec(det));
+ return '<h1>Recettes</h1><p class="sub">Ton livre de recettes : ingrédients, étapes et notes, tout au même endroit.</p><div class="row"><input id="sq" placeholder="Rechercher une recette" value="'+esc(q)+'" oninput="q=this.value;list()"><button class="btn" onclick="openForm()">+</button></div><div id="list"></div>'
+}
+function listRec(){
+ var el=document.getElementById("list");if(!el)return;
+ var f=q.trim().toLowerCase();
+ var rs=S.recipes.filter(function(r){return !f||r.name.toLowerCase().indexOf(f)>=0||r.ing.join(" ").toLowerCase().indexOf(f)>=0}).sort(byName);
+ el.innerHTML=rs.length?rs.map(function(r){
+  var meta=[r.time?"⏱ "+r.time:"",r.serv?"👥 "+r.serv:"",(r.steps&&r.steps.length)?r.steps.length+" étapes":"à compléter"].filter(Boolean).join(" · ");
+  return '<div class="card tap" onclick="openDet(\''+r.id+'\')"><p class="rn">'+esc(r.name)+'</p><p class="ing" style="margin:0">'+esc(meta)+'</p></div>'}).join(""):'<div class="empty">Aucune recette trouvée.</div>'
+}
+function detail(r){
+ if(!r){det=null;return viewRecettes()}
+ var on=S.sel.indexOf(r.id)>=0;
+ var meta=[r.time?"⏱ "+esc(r.time):"",r.serv?"👥 "+esc(r.serv):"",cat(r)==="patisserie"?"🧁 Pâtisserie":"🍽 Repas"].join(" · ").replace(/^ · | · $/g,"");
+ var h='<button class="link" onclick="det=null;render()">← Toutes les recettes</button><h1>'+esc(r.name)+'</h1><p class="sub">'+meta+'</p>';
+ h+='<h2>Ingrédients</h2><div class="card">'+r.ing.map(function(i){return '<div class="li">'+esc(i)+'</div>'}).join("")+'</div>';
+ h+='<h2>Préparation</h2>';
+ if(r.steps&&r.steps.length)h+='<div class="card">'+r.steps.map(function(s,i){return '<div class="step" onclick="this.classList.toggle(\'done\')"><b>'+(i+1)+'</b><span>'+esc(s)+'</span></div>'}).join("")+'</div><p class="sub" style="margin:-2px 4px 0">Touche une étape pour la barrer au fur et à mesure.</p>';
+ else h+='<div class="card"><p class="ing" style="margin:0">Pas encore d’étapes. Touche « Modifier » pour les ajouter.</p></div>';
+ if(r.notes)h+='<h2>Notes</h2><div class="card"><div class="li">'+esc(r.notes).replace(/\n/g,"<br>")+'</div></div>';
+ return h+'<div class="acts" style="margin-top:14px"><button class="btn'+(on?' ghost':'')+'" onclick="toggleSel(\''+r.id+'\')">'+(on?'✓ Dans mes courses':'Ajouter aux courses')+'</button><button class="btn ghost" onclick="openForm(\''+r.id+'\')">Modifier</button></div>'
+}
 function setMF(i){MF=i<0?"":MAINS[i];list()}
 function chipsBar(c){
  MAINS=[];byCat(c).forEach(function(r){var m=r.main||"autre";if(MAINS.indexOf(m)<0)MAINS.push(m)});
@@ -241,6 +283,7 @@ function chipsBar(c){
  return '<div class="chips"><button class="chip'+(!MF?' on':'')+'" onclick="setMF(-1)">Tous</button>'+MAINS.map(function(m,i){return '<button class="chip'+(MF===m?' on':'')+'" onclick="setMF('+i+')">'+esc(cap(m))+'</button>'}).join("")+'</div>'
 }
 function list(){
+ if(tab==="recettes")return listRec();
  var el=document.getElementById("list");if(!el)return;
  var f=q.trim().toLowerCase(),c=tab==="patisserie"?"patisserie":"repas";
  var rs=S.recipes.filter(function(r){return cat(r)===c&&(!MF||(r.main||"autre")===MF)&&(!f||r.name.toLowerCase().indexOf(f)>=0||r.ing.join(" ").toLowerCase().indexOf(f)>=0)});
@@ -248,14 +291,14 @@ function list(){
   var on=S.sel.indexOf(r.id)>=0;
   return '<div class="card"><p class="rn">'+esc(r.name)+'</p><p class="ing">'+esc(r.ing.join(", "))+'</p><div class="acts">'+
   '<button class="btn sm'+(on?' ghost':'')+'" onclick="toggleSel(\''+r.id+'\')">'+(on?'✓ Dans mes courses':'Ajouter aux courses')+'</button>'+
-  '<button class="link" onclick="openForm(\''+r.id+'\')">Modifier</button>'+
+  (r.steps&&r.steps.length?'<button class="link" onclick="openDet(\''+r.id+'\')">Voir la recette</button>':'')+'<button class="link" onclick="openForm(\''+r.id+'\')">Modifier</button>'+
   '<button class="link d" onclick="delRecipe(\''+r.id+'\')">'+(S.confirmDel===r.id?'Confirmer ?':'Supprimer')+'</button></div></div>'}).join(""):'<div class="empty">'+(c==="patisserie"&&!byCat(c).length?"Aucune pâtisserie pour l’instant. Touche + pour en ajouter une.":"Aucune recette trouvée.")+'</div>')
 }
 function render(){
- var v={courses:viewCourses,idees:viewIdees,patisserie:viewIdees,planning:viewPlan}[tab]();
+ var v={courses:viewCourses,idees:viewIdees,patisserie:viewIdees,planning:viewPlan,recettes:viewRecettes}[tab]();
  document.getElementById("app").innerHTML=v;
- ["courses","idees","patisserie","planning"].forEach(function(t,i){document.getElementById("n"+(i+1)).className=tab===t?"on":""});
- if((tab==="idees"||tab==="patisserie")&&!edit)list()
+ ["courses","idees","patisserie","planning","recettes"].forEach(function(t,i){document.getElementById("n"+(i+1)).className=tab===t?"on":""});
+ if((tab==="idees"||tab==="patisserie"||tab==="recettes")&&!edit&&!det)list()
 }
 render();
 </script>
