@@ -78,6 +78,8 @@ nav button{font-size:11px}
   <button id="n5" onclick="go('recettes')"><span>📖</span>Recettes</button>
 </nav>
 <div id="toast" class="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 var DEF={recipes:[
  {id:"r1",name:"Pâtes au boursin",ing:["boursin","tomates cerises","épinards surgelés","pâtes"]},
@@ -85,7 +87,8 @@ var DEF={recipes:[
 ],sel:[],done:{},extras:[],plan:{},have:{},mult:{}};
 var DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"],SLOTS=[["m","Midi"],["s","Soir"]];
 function load(){try{var v=localStorage.getItem("cr1");if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
-function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem("cr1",JSON.stringify(S))}catch(e){}pushSync()}
+var sync=null;
 var S=load(),tab="courses",edit=null,det=null,q="",MF="",MAINS=[],toastT;
 [{id:"r3",name:"Riz beurre blanc",ing:["riz thaï","crème fraîche","oignons","beurre","colin pané"]},
  {id:"r4",name:"Onigiri",ing:["riz à sushi","vinaigre","thon"]},
@@ -100,6 +103,71 @@ var MAIN0={r1:"pâtes",r2:"pommes de terre",r3:"riz",r4:"riz",r5:"pâtes",r6:"ri
 S.recipes.forEach(function(r){if(!r.main&&MAIN0[r.id])r.main=MAIN0[r.id]});
 S.plan=S.plan||{};S.have=S.have||{};S.mult=S.mult||{};S.extras=S.extras||[];S.sel=S.sel||[];S.done=S.done||{};save();
 
+var FB={apiKey:"AIzaSyBqaXPzL8HVeHZh9R1Otj4A6UmsOoTg5jc",authDomain:"courses-repas.firebaseapp.com",projectId:"courses-repas",storageBucket:"courses-repas.firebasestorage.app",messagingSenderId:"1051463868936",appId:"1:1051463868936:web:fd99ad20c6e83c9ffbe7bd"};
+var SEC=["recipes","sel","mult","done","extras","plan","have"];
+function fbOk(){return typeof firebase!=="undefined"&&!!firebase.firestore}
+function getCode(){try{return localStorage.getItem("cr1code")||""}catch(e){return ""}}
+function jp(s,d){try{return JSON.parse(s)}catch(e){return d}}
+function errMsg(e){var c=(e&&e.code)||"";if(c==="permission-denied")return "Accès refusé : vérifie que les règles Firestore sont bien publiées.";if(c==="unavailable")return "Hors connexion, nouvelle tentative…";return "Erreur de synchronisation ("+(c||(e&&e.message)||"inconnue")+")"}
+function setSt(st,msg){if(!sync)return;sync.st=st;sync.msg=msg;var el=document.getElementById("syncst");if(el)el.textContent=msg}
+function hhmm(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function connect(code){
+ code=(code||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g,"-").replace(/[^a-z0-9-]/g,"");
+ if(code.length<8){toast("Code trop court (8 caractères minimum)");return}
+ if(!fbOk()){toast("Synchronisation indisponible (pas de connexion ?)");return}
+ try{localStorage.setItem("cr1code",code)}catch(e){}
+ startSync(code)
+}
+function disconnect(){if(sync&&sync.unsub)sync.unsub();sync=null;try{localStorage.removeItem("cr1code")}catch(e){}render()}
+function startSync(code){
+ if(sync&&sync.unsub)sync.unsub();
+ var ref;
+ try{if(!firebase.apps.length)firebase.initializeApp(FB);ref=firebase.firestore().collection("foyers").doc(code)}catch(e){sync={on:false,code:code,msg:"Erreur de configuration"};render();return}
+ sync={on:true,code:code,ref:ref,last:{},first:true,st:"conn",msg:"Connexion…"};
+ sync.unsub=ref.onSnapshot(function(snap){onRemote(snap)},function(e){setSt("err",errMsg(e))});
+ render()
+}
+function pushSync(){
+ if(!sync||!sync.on||sync.first)return;
+ var up={},any=false;
+ SEC.forEach(function(k){var j=JSON.stringify(S[k]);if(j!==sync.last[k]){up[k]=j;sync.last[k]=j;any=true}});
+ if(!any)return;
+ up.t=Date.now();
+ sync.ref.set(up,{merge:true}).then(function(){setSt("ok","Synchronisé à "+hhmm())},function(e){setSt("err",errMsg(e))})
+}
+function onRemote(snap){
+ if(!sync)return;
+ var d=snap.exists?snap.data():{};
+ if(sync.first){
+  sync.first=false;
+  if(d.recipes){
+   var R=jp(d.recipes,[]),ids={};R.forEach(function(r){ids[r.id]=1});
+   S.recipes.forEach(function(r){if(!ids[r.id]&&!/^r[1-9]$/.test(r.id))R.push(r)});
+   S.recipes=R
+  }
+  ["sel","extras"].forEach(function(k){if(d[k]){var A=jp(d[k],[]);S[k].forEach(function(x){if(A.indexOf(x)<0)A.push(x)});S[k]=A}});
+  ["mult","done","plan","have"].forEach(function(k){if(d[k])S[k]=Object.assign({},S[k],jp(d[k],{}))});
+  S.seeds=(S.seeds||[]).concat(["r3","r4","r5","r6","r7","r8","r9"]);
+  save();
+  setSt("ok","Synchronisé à "+hhmm());
+  if(!edit)render();
+  return
+ }
+ var ch=false;
+ SEC.forEach(function(k){if(d[k]!==undefined&&d[k]!==sync.last[k]){S[k]=jp(d[k],S[k]);sync.last[k]=d[k];ch=true}});
+ if(ch){
+  save();setSt("ok","Synchronisé à "+hhmm());
+  var tg=((document.activeElement||{}).tagName||"");
+  if(!edit&&!/INPUT|TEXTAREA|SELECT/.test(tg))render();
+  toast("Mis à jour par ton foyer 🔄")
+ }else if(sync.st!=="ok")setSt("ok","Synchronisé à "+hhmm())
+}
+function syncCard(){
+ var h='<h2>Synchronisation</h2><div class="card">';
+ if(!fbOk()&&!(sync&&sync.on))return h+'<p class="ing" style="margin:0">Indisponible pour le moment (hors connexion, ou version sans synchronisation).</p></div>';
+ if(sync&&sync.code)return h+'<p class="rn">Foyer '+(sync.on?'connecté ✓':'')+'</p><p class="ing">Code : <b>'+esc(sync.code)+'</b></p><p class="ing" id="syncst">'+esc(sync.msg||"")+'</p><div class="acts"><button class="btn sm ghost" onclick="disconnect()">Se déconnecter</button></div></div>';
+ return h+'<p class="ing">Saisis le même code sur chaque téléphone pour partager recettes, planning et liste de courses.</p><input id="fcode" placeholder="Code du foyer (ex. citron-bateau-pluie-4821)" autocapitalize="none" autocomplete="off"><div class="acts" style="margin-top:10px"><button class="btn sm" onclick="connect(document.getElementById(\'fcode\').value)">Connecter</button></div></div>'
+}
 function cat(r){return r.cat||"repas"}
 function byCat(c){return S.recipes.filter(function(r){return cat(r)===c})}
 function rec(id){return S.recipes.filter(function(r){return r.id===id})[0]}
@@ -246,7 +314,7 @@ function viewIdees(){
  if(edit)return form();
  var h=tab==="patisserie"?'<h1>Pâtisserie</h1><p class="sub">Tes gâteaux et desserts : ajoute-les aux courses quand l’envie te prend.</p>':'<h1>Idées repas</h1><p class="sub">Tes recettes sous la main quand tu cherches quoi cuisiner.</p>';
  h+='<div class="row"><input id="sq" placeholder="Rechercher un plat ou un ingrédient" value="'+esc(q)+'" oninput="q=this.value;list()"><button class="btn" onclick="openForm()">+</button></div><div id="list"></div>';
- return h+(tab==="idees"?backupCard():"")
+ return h+(tab==="idees"?syncCard()+backupCard():"")
 }
 function byName(a,b){return a.name.localeCompare(b.name,"fr")}
 function openDet(id){tab="recettes";det=id;edit=null;render();window.scrollTo(0,0)}
@@ -300,6 +368,7 @@ function render(){
  ["courses","idees","patisserie","planning","recettes"].forEach(function(t,i){document.getElementById("n"+(i+1)).className=tab===t?"on":""});
  if((tab==="idees"||tab==="patisserie"||tab==="recettes")&&!edit&&!det)list()
 }
+if(fbOk()&&getCode())startSync(getCode());
 render();
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
